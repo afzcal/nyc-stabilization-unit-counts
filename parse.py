@@ -67,9 +67,10 @@ SECTIONS_RE = re.compile(r'(Charges You Can Pre-pay|'  # prepayment
                          r'Overpayments/[Cc]redits|' # ?
                          r'Payment Agreement|' # ?
                          r'Previous Balance|' # history
-                         r'Previous Charges' # history
-                         r')[ \n\r]+Activity Date.*?'
-                         r'(Total|Unpaid Balance, [iI]f Any)[\S ]*',
+                         r'Previous Charges|' # history
+                         r'Summary of Future Account Activity' # 2024+ format
+                         r')[ \n\r]+.*?Activity Date.*?'
+                         r'(Total|Unpaid Balance, [iI]f Any|Additional Messages|(?=\Z))[\S ]*',
                          re.DOTALL)
 RENT_LINE_RE = re.compile(r'\s+')
 GROSS_INCOME_RE = re.compile(r'(\s*Gross Income:\s*We estimated gross income at \$(.*)\.|'
@@ -113,20 +114,33 @@ def extract_statement_pdf(text): #pylint: disable=too-many-locals,too-many-branc
     #except AttributeError:
     #    activity_through = parsedate(ACTIVITY_THROUGH[STATEMENT_PDF].search(text).group(1))
 
-    owner_address_area = OWNER_ADDRESS_AREA.search(text).groups()
-    owner_address_split = [split(x) for x in owner_address_area][:-1]
+    owner_address_match = OWNER_ADDRESS_AREA.search(text)
+    if owner_address_match:
+        owner_address_area = owner_address_match.groups()
+        owner_address_split = [split(x) for x in owner_address_area][:-1]
 
-    owner_name = owner_address_split[0][0]
-    yield {
-        'key': 'Owner name',
-        'value': owner_name
-    }
+        owner_name = owner_address_split[0][0]
+        yield {
+            'key': 'Owner name',
+            'value': owner_name
+        }
 
-    mailing_address = '\\n'.join(x[1] if len(x) > 1 else '' for x in owner_address_split).strip()
-    yield {
-        'key': 'Mailing address',
-        'value': mailing_address
-    }
+        mailing_address = '\\n'.join(x[1] if len(x) > 1 else '' for x in owner_address_split).strip()
+        yield {
+            'key': 'Mailing address',
+            'value': mailing_address
+        }
+    else:
+        owner_name_match = re.search(r'Owner name:\s*(.*)', text, re.IGNORECASE)
+        if owner_name_match:
+            yield {
+                'key': 'Owner name',
+                'value': owner_name_match.group(1).strip()
+            }
+        yield {
+            'key': 'Mailing address',
+            'value': ''
+        }
 
     # Detail area
     detail_area = PROPERTY_TAX_DETAIL_AREA.search(text)
@@ -322,30 +336,49 @@ def extract_statement_pdf(text): #pylint: disable=too-many-locals,too-many-branc
             if line_unstripped.startswith('\f') or \
                line_unstripped.startswith('\v') or \
                cells[0].lower().startswith('pay today') or \
-               cells[0].lower().startswith('home banking payment instructions'):
-               # or cells[0].lower().startswith('please include this coupon'):
+               cells[0].lower().startswith('home banking payment instructions') or \
+               cells[0].lower().startswith('make checks payable') or \
+               cells[0].startswith('#') and cells[0].endswith('#'):
                 form_feed = True
                 continue
 
             if line == '':
                 continue
-            elif cells[0].lower().startswith('rent stabilization'):
-                #print(cells[0].lower())
-                if 'rent stabilization fee- chg' in cells[0].lower():
-                    rent_line = RENT_LINE_RE.split(line) #line
-                    #print(rent_line, len(rent_line))
+
+            if '$' not in line and cells[-1].lower() in ('amount', 'activity date'):
+                continue
+
+            if cells[0].lower().startswith('rent stabilization'):
+                rent_line = RENT_LINE_RE.split(line.strip())
+                cell0_lower = cells[0].lower()
+                if 'rent stabilization fee- chg' in cell0_lower:
+                    # 2019-2021 format: ['Rent','Stabilization','Fee-','Chg', apts, date, meta, amount]
                     key = ' '.join(rent_line[0:3])[:-1]
                     if len(rent_line) < 7:
                         raise Exception('Unable to parse rent stabilization line')
                     elif len(rent_line) == 7:
-                        apts = int(rent_line[4]) #int(rent_line[2])
-                        due_date = parsedate(rent_line[5]) #parsedate(rent_line[3])
-                        value = parseamount(rent_line[-1]) #parseamount(rent_line[len(rent_line)-1])
+                        apts = int(rent_line[4])
+                        due_date = parsedate(rent_line[5])
+                        value = parseamount(rent_line[-1])
                     else:
-                        apts = int(rent_line[4]) #int(rent_line[2])
-                        due_date = parsedate(rent_line[5]) #parsedate(rent_line[3])
-                        meta = rent_line[6] #meta = ' '.join(rent_line[4:len(rent_line)-1])
-                        value = parseamount(rent_line[7]) #parseamount(rent_line[len(rent_line)-1])
+                        apts = int(rent_line[4])
+                        due_date = parsedate(rent_line[5])
+                        meta = rent_line[6]
+                        value = parseamount(rent_line[7])
+                elif 'rent stabilization- chg' in cell0_lower:
+                    # 2022+ format: ['Rent','Stabilization-','Chg', apts, date, meta, amount]
+                    key = ' '.join(rent_line[0:2])[:-1]
+                    if len(rent_line) < 6:
+                        raise Exception('Unable to parse rent stabilization line')
+                    elif len(rent_line) == 6:
+                        apts = int(rent_line[3])
+                        due_date = parsedate(rent_line[4])
+                        value = parseamount(rent_line[-1])
+                    else:
+                        apts = int(rent_line[3])
+                        due_date = parsedate(rent_line[4])
+                        meta = rent_line[5]
+                        value = parseamount(rent_line[6])
                 else:
                     continue
             elif cells[0].startswith('Activity Date'):
@@ -421,7 +454,7 @@ def _html_rent_stabilized(html):
     for section in STABILIZED_RE.finditer(html, re.DOTALL):
         section_type = section.group(1)
         section_text = section.group()
-        for match in re.finditer(r'((Housing-Rent Stabilization)|(Rent Stabilization Fee- Chg).*?)<', section_text, re.IGNORECASE):
+        for match in re.finditer(r'((Housing-Rent Stabilization)|(Rent Stabilization Fee- Chg)|(Rent Stabilization- Chg).*?)<', section_text, re.IGNORECASE):
             housing_rent, stabilization, num_apts, date, id1, id2, payment = \
                     re.split(r'\s+', match.group(1).strip())
             yield {
