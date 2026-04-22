@@ -1,1 +1,5 @@
+beautifulsoup4>=4.6
+requests>=2.19
+lxml>=4.2
 python-dateutil>=2.7
+pytest>=3.6
