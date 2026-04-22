@@ -21,29 +21,49 @@ LOGGER.setLevel(logging.INFO)
 LOGGER.addHandler(HANDLER)
 
 PERIODS = {
+    # --- 2025 ---
+    ('20250607', 'SOA'): 'June 7, 2025 - Quarterly Property Tax Bill.pdf',
+    ('20250215', 'SOA'): 'February 15, 2025 - Quarterly Property Tax Bill.pdf',
+    ('20250115', 'NPV'): 'January 15, 2025 - Notice of Property Value.pdf',
+    # --- 2024 ---
+    ('20240601', 'SOA'): 'June 1, 2024 - Quarterly Property Tax Bill.pdf',
+    ('20240217', 'SOA'): 'February 17, 2024 - Quarterly Property Tax Bill.pdf',
+    ('20240115', 'NPV'): 'January 15, 2024 - Notice of Property Value.pdf',
+    # --- 2023 ---
+    ('20230603', 'SOA'): 'June 3, 2023 - Quarterly Property Tax Bill.pdf',
+    ('20230218', 'SOA'): 'February 18, 2023 - Quarterly Property Tax Bill.pdf',
+    ('20230115', 'NPV'): 'January 15, 2023 - Notice of Property Value.pdf',
+    # --- 2022 ---
+    ('20220604', 'SOA'): 'June 4, 2022 - Quarterly Property Tax Bill.pdf',
+    ('20220219', 'SOA'): 'February 19, 2022 - Quarterly Property Tax Bill.pdf',
+    ('20220115', 'NPV'): 'January 15, 2022 - Notice of Property Value.pdf',
+    # --- 2021 ---
+    ('20210605', 'SOA'): 'June 5, 2021 - Quarterly Property Tax Bill.pdf',
+    ('20210115', 'NPV'): 'January 15, 2021 - Notice of Property Value.pdf',
+    # --- 2020 ---
     ('20200606', 'SOA'): 'June 6, 2020 - Quarterly Property Tax Bill.pdf',
     ('20200222', 'SOA'): 'February 22, 2020 - Quarterly Property Tax Bill.pdf',
-    ('20200115', 'NOPV'): 'January 15, 2020 - Notice of Property Value.pdf',
+    ('20200115', 'NPV'): 'January 15, 2020 - Notice of Property Value.pdf',
     ('20191205', 'SOA'): 'December 5, 2019 - Quarterly Property Tax Bill.pdf',
     ('20190829', 'SOA'): 'August 29, 2019 - Quarterly Property Tax Bill.pdf',
     ('20190605', 'SOA'): 'June 5, 2019 - Quarterly Property Tax Bill.pdf',
     #Note - new url will only  work for Tax Bills above. Use previous url for below.
     ('20190201', 'SOA'): 'February 1, 2019 - Quarterly Property Tax Bill.pdf',
-    ('20190115', 'NOPV'): 'January 15, 2019 - Notice of Property Value.pdf',
+    ('20190115', 'NPV'): 'January 15, 2019 - Notice of Property Value.pdf',
     ('20181116', 'SOA'): 'November 16, 2018 - Quarterly Property Tax Bill.pdf',
     ('20180824', 'SOA'): 'August 24, 2018 - Quarterly Property Tax Bill.pdf',
     ('20180601', 'SOA'): 'June 1, 2018 - Quarterly Property Tax Bill.pdf',
     ('20180223', 'SOA'): 'February 23, 2018 - Quarterly Property Tax Bill.pdf',
-    ('20180115', 'NOPV'): 'January 15, 2018 - Notice of Property Value.pdf',
+    ('20180115', 'NPV'): 'January 15, 2018 - Notice of Property Value.pdf',
     ('20171117', 'SOA'):  'November 17, 2017 - Quarterly Property Tax Bill.pdf',
     ('20170825', 'SOA'):  'August 25, 2017 - Quarterly Property Tax Bill.pdf',
     ('20170602', 'SOA'): 'June 2, 2017 - Quarterly Property Tax Bill.pdf',
     ('20170224', 'SOA'): 'February 24, 2017 - Quarterly Property Tax Bill.pdf',
-    ('20170115', 'NOPV'): 'January 15, 2017 - Notice of Property Value.pdf',
+    ('20170115', 'NPV'): 'January 15, 2017 - Notice of Property Value.pdf',
     ('20161118', 'SOA'): 'November 18, 2016 - Quarterly Property Tax Bill.pdf',
     ('20160826', 'SOA'): 'August 26, 2016 - Quarterly Property Tax Bill.pdf',
     ('20160219', 'SOA'): 'February 19, 2016 - Quarterly Property Tax Bill.pdf',
-    ('20160115', 'NOPV'): 'January 15, 2016 - Notice of Property Value.pdf',
+    ('20160115', 'NPV'): 'January 15, 2016 - Notice of Property Value.pdf',
     ('20160115', 'TAR'): 'January 15, 2016 - Tentative Assessment Roll.html',
     ('20160603', 'SOA'): 'June 3, 2016 - Quarterly Property Tax Bill.pdf',
     ('20080822', 'SOA'): 'August 22, 2008 - Quarterly Statement of Account.html',
@@ -60,22 +80,22 @@ PERIODS = {
     ('20130222', 'SOA'): 'February 22, 2013 - Quarterly Property Tax Bill.pdf',
     ('20120224', 'SOA'): 'February 24, 2012 - Quarterly Statement of Account.pdf',
     ('20100226', 'SOA'): 'February 26, 2010 - Quarterly Statement of Account.pdf',
-    ('20050115', 'NOPV'): 'January 15, 2005 - Notice of Property Value.html',
-    ('20060115', 'NOPV'): 'January 15, 2006 - Notice of Property Value.html',
-    ('20070115', 'NOPV'): 'January 15, 2007 - Notice of Property Value.html',
-    ('20080115', 'NOPV'): 'January 15, 2008 - Notice of Property Value.html',
-    ('20090115', 'NOPV'): 'January 15, 2009 - Notice of Property Value.html',
-    ('20100115', 'NOPV'): 'January 15, 2010 - Notice of Property Value.pdf',
+    ('20050115', 'NPV'): 'January 15, 2005 - Notice of Property Value.html',
+    ('20060115', 'NPV'): 'January 15, 2006 - Notice of Property Value.html',
+    ('20070115', 'NPV'): 'January 15, 2007 - Notice of Property Value.html',
+    ('20080115', 'NPV'): 'January 15, 2008 - Notice of Property Value.html',
+    ('20090115', 'NPV'): 'January 15, 2009 - Notice of Property Value.html',
+    ('20100115', 'NPV'): 'January 15, 2010 - Notice of Property Value.pdf',
     ('20100115', 'TAR'): 'January 15, 2010 - Tentative Assessment Roll.html',
-    ('20110115', 'NOPV'): 'January 15, 2011 - Notice of Property Value.pdf',
+    ('20110115', 'NPV'): 'January 15, 2011 - Notice of Property Value.pdf',
     ('20110115', 'TAR'): 'January 15, 2011 - Tentative Assessment Roll.html',
-    ('20120115', 'NOPV'): 'January 15, 2012 - Notice of Property Value.pdf',
+    ('20120115', 'NPV'): 'January 15, 2012 - Notice of Property Value.pdf',
     ('20120115', 'TAR'): 'January 15, 2012 - Tentative Assessment Roll.html',
-    ('20130115', 'NOPV'): 'January 15, 2013 - Notice of Property Value.pdf',
+    ('20130115', 'NPV'): 'January 15, 2013 - Notice of Property Value.pdf',
     ('20130115', 'TAR'): 'January 15, 2013 - Tentative Assessment Roll.html',
-    ('20140115', 'NOPV'): 'January 15, 2014 - Notice of Property Value.pdf',
+    ('20140115', 'NPV'): 'January 15, 2014 - Notice of Property Value.pdf',
     ('20140115', 'TAR'): 'January 15, 2014 - Tentative Assessment Roll.html',
-    ('20150115', 'NOPV'): 'January 15, 2015 - Notice of Property Value.pdf',
+    ('20150115', 'NPV'): 'January 15, 2015 - Notice of Property Value.pdf',
     ('20150115', 'TAR'): 'January 15, 2015 - Tentative Assessment Roll.html',
     ('20110610', 'SOA'): 'June 10, 2011 - Quarterly Statement of Account.pdf',
     ('20100611', 'SOA'): 'June 11, 2010 - Quarterly Statement of Account.pdf',
@@ -164,11 +184,11 @@ if __name__ == '__main__':
         sys.stderr.write(u'''
 Usage:
 
-   python download_direct.py ['period of tax bill'] [SOA|NOPV|TAR] /path/to/bbls.tsv
+   python download_direct.py ['period of tax bill'] [SOA|NPV|TAR] /path/to/bbls.tsv
 
 or
 
-   cat /path/to/bbls.tsv | python download_direct.py ['period of tax bill'] [SOA|NOPV|TAR]
+   cat /path/to/bbls.tsv | python download_direct.py ['period of tax bill'] [SOA|NPV|TAR]
 
 ''')
         sys.exit(1)
