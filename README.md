@@ -15,70 +15,65 @@ This fork extends the pipeline through **2025** and modernizes it for Python 3.
 
 See the original presentation on [why this exists](http://blog.johnkrauss.com/betanyc-stabilization-presentation/#0).
 
-__Parsed data__ is licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/)
-![CC BY-SA](https://licensebuttons.net/l/by-sa/3.0/88x31.png).  See
-[DATALICENSE-CC-BY-SA.html](DATALICENSE-CC-BY-SA.html) for details.
+## Installation
 
-You are free to:
+You'll need the following:
 
-* Share — copy and redistribute the material in any medium or format
-* Adapt — remix, transform, and build upon the material for any purpose, even
-  commercially.
+- Linux, BSD, or macOS (or [Windows Subsystem for Linux](https://docs.microsoft.com/en-us/windows/wsl/install-win10))
+- Python 3.8+
+- `pdftotext` (from Poppler)
 
-The licensor cannot revoke these freedoms as long as you follow the license
-terms.
+On Debian/Ubuntu:
 
-Under the following terms:
+    sudo apt-get install python3 python3-pip python3-venv poppler-utils
 
-* Attribution — You must give appropriate credit, provide a link to the
-  license, and indicate if changes were made. You may do so in any reasonable
-  manner, but not in any way that suggests the licensor endorses you or your
-  use.
+If pip can't find a pre-built wheel for `lxml` on your platform, you'll also
+need the C build dependencies:
 
-* ShareAlike — If you remix, transform, or build upon the material, you must
-  distribute your contributions under the same license as the original.
+    sudo apt-get install build-essential libxml2-dev libxslt1-dev
 
-* No additional restrictions — You may not apply legal terms or technological
-  measures that legally restrict others from doing anything the license
-  permits.
+On Mac (with Homebrew):
+
+    brew install python poppler mdbtools
+
+(`mdbtools` is only needed if you use `get_bbls.sh` to extract BBL lists from
+HCR's Access database files.)
+
+Then create a virtualenv and install the Python dependencies:
+
+    python3 -m venv .env
+    source .env/bin/activate
+    pip install -r requirements.txt
 
 ## Quick Start
 
 The pipeline has three steps: **download** tax bill PDFs → **parse** them into
 a CSV → **aggregate** into a per-BBL, per-year crosstab.
 
-### Requirements
-
-- Python 3.8+
-- `pdftotext` (from Poppler: `brew install poppler` on Mac, `apt install poppler-utils` on Debian)
-- `pip install -r requirements.txt`
-
 ### 1. Prepare a BBL list
 
 Create a file with one 10-digit BBL per line (borough + block + lot):
 
-```
-1005870029
-1005870030
-...
-```
+    1005870029
+    1005870030
+    ...
 
 You can generate this from [PLUTO](https://www.nyc.gov/site/planning/data-maps/open-data.page)
 by filtering for your borough/community district and buildings with 6+ residential units.
 
 ### 2. Download tax bills
 
-Download a specific billing period for all BBLs:
-
-```bash
-python download_direct.py 20240601 SOA ./input/bbls.csv > download.log 2>&1 &
-```
+    python download_direct.py 20240601 SOA ./input/bbls.csv > download.log 2>&1 &
 
 Arguments: `YYYYMMDD` billing date, document type (`SOA` for tax bills, `NPV`
-for Notice of Property Value, `TAR` for Tentative Assessment Roll), and a path
+for Notice of Property Value, `TAR` for Tentative Assessment Roll), and path
 to the BBL list.
 
 Available billing periods are defined in `PERIODS` in `download_direct.py`.
+
+_More specific example:_
+
+    python download_direct.py 20240601 SOA ./input/MN_bbls.csv > ./output/log$(date +"%Y%m%d_%H.%M.%S").log 2>&1
 
 **Important:** The DOF endpoint uses `NPV` (not `NOPV`) as the document type
 code for Notice of Property Value. The older `NOPV` code no longer works since
@@ -86,41 +81,54 @@ DOF migrated from `nycprop.nyc.gov` to `a836-edms.nyc.gov`.
 
 ### 3. Parse into CSV
 
-You'll probably want to background this too, as it takes a while. The text PDF
-bills are turned into txt files using `pdftotext`.
+You'll probably want to background this too, as it takes a while.
 
-```bash
-python parse.py ./data/ > parsed.csv 2> parse.log
-```
-
-This converts PDFs to text via `pdftotext` and extracts structured data
-including rent stabilization unit counts, owner names, abatements, and more.
+    python parse.py ./data/ > parsed.csv 2> parse.log
 
 ### 4. Aggregate into crosstab
 
 **Option A — Python (no database required):**
 
-```bash
-python aggregate_rs.py parsed.csv > crosstab.csv
-```
+    python aggregate_rs.py parsed.csv > crosstab.csv
 
-Produces a simple BBL × year crosstab of RS unit counts. Summary statistics
-are printed to stderr.
+Produces a simple BBL × year crosstab of RS unit counts with summary
+statistics on stderr.
 
 **Option B — PostgreSQL (full enrichment):**
 
 For the full enriched dataset with PLUTO spatial data, DHCR registration
 cross-references, abatement tracking, and imputed missing years, you should
-have [docker4data](http://dockerfordata.com) installed and set up on your
-system. Then:
+have [docker4data](http://dockerfordata.com) installed and set up. Then:
 
-```bash
-./reparse.sh
-```
+    ./reparse.sh
 
-This will directly parse the `data` folder into docker4data's postgres and
-run `cross-tab-rs-counts.sql`. See [Appendix: SQL Pipeline Output](#appendix-sql-pipeline-output)
-for details on what this produces.
+This imports the data into docker4data's postgres and runs
+`cross-tab-rs-counts.sql`. See [SQL Pipeline Output](#sql-pipeline-output)
+for details.
+
+### Alternative: download by address
+
+You can also download all documents for a single address:
+
+    python download.py <house no> '<street name with suffix>' <borough number>
+
+Make sure to put the street name in single quotes.
+
+Or for multiple addresses, create a tab-separated file (`addresses.tsv`)
+with house number, street name with suffix, and borough number:
+
+    python download.py /path/to/addresses.tsv >/path/to/log.txt 2>&1 &
+
+## Data Usage
+
+You can see all data from the original pipeline [here](http://www.taxbills.nyc/).
+
+Downloading is complete.  This means all 6+ unit buildings, in addition to all
+buildings on DHCR's stabilized buildings list, are available and parsed.
+
+Folder scheme for bills: `data/<borough>/<block>/<lot>/`
+
+All PDFs are converted to their textual representations in the same folder.
 
 ## What Changed in This Fork
 
@@ -129,8 +137,7 @@ for details on what this produces.
 The DOF document management system (`a836-edms.nyc.gov`) uses `NPV` as the
 `stmtType` parameter for Notice of Property Value documents. The previous code
 used `NOPV`, which worked on the older `nycprop.nyc.gov` endpoint but silently
-fails on the current one (returns empty/error responses). All `NOPV` references
-have been updated to `NPV`.
+fails on the current one. All `NOPV` references have been updated to `NPV`.
 
 ### New billing periods (2021-2025)
 
@@ -156,9 +163,7 @@ crosstabs without standing up PostgreSQL. The existing SQL pipeline
 (`cross-tab-rs-counts.sql`) is preserved for users who want the full enriched
 dataset.
 
-## CSV Structure
-
-The parsed CSV has the following columns:
+## Parsed CSV Structure
 
 | bbl    | activityThrough | section | key  | dueDate | activityDate | value | meta | apts |
 | ------ | --------------- | ------- | ---- | ------- | ------------ | ----- | ---- | ---- |
@@ -187,132 +192,73 @@ building and tax period the data applies to.
 * __apts__: Only for rent stabilization lines, this is the stabilized unit
   count.
 
-## Developer Usage
+## SQL Pipeline Output
 
-### To download all documents for a single address
-
-```bash
-python download.py <house no> '<street name with suffix>' <borough number>
-```
-
-Make sure to put the street name in single quotes.
-
-### To download documents for multiple addresses
-
-1. Create a tab separated file (eg: `addresses.tsv`) containing the house
-   number, street name and suffix, and borough number. Separate each address by
-   a new line.
-
-2. Then do (running the download in the background):
-
-```bash
-python download.py /path/to/addresses.tsv >/path/to/log.txt 2>&1 &
-```
-
-### To download a single tax bill for many BBLs
-
-1. Create a `csv` of BBLs to download, with each separated by a new line.
-   (E.g. all BBLs with 3/6+ units from
-   [PLUTO](https://www.nyc.gov/site/planning/data-maps/open-data.page))
-
-2. Then run:
-
-```bash
-python download_direct.py YYYYMMDD [SOA/NPV] /path/to/input/bbls.csv > path/to/log.log 2>&1 &
-```
-
-_more specific example_
-
-```bash
-python download_direct.py 20240601 SOA ./input/MN_bbls.csv > ./output/log$(date +"%Y%m%d_%H.%M.%S").log 2>&1
-```
-
-## Data Layout
-
-Folder scheme for bills: `data/<borough>/<block>/<lot>/`
-
-All PDFs are converted to their textual representations in the same folder.
-
----
-
-## Appendix: SQL Pipeline Output
-
-The SQL pipeline (`cross-tab-rs-counts.sql`) produces several output files.
-These descriptions are from the original Krauss pipeline; year ranges will
-differ when run with newer data.
+The SQL pipeline (`cross-tab-rs-counts.sql`) produces several enriched output
+files. These descriptions are from the original Krauss pipeline; year ranges
+will differ when run with newer data.
 
 ### Crosstab CSV with unit counts and abatements
 
-Probably the most useful file for journalists or data-minded community advocates.
-This file has a row for every possibly stabilized building in New York.  There
-could be stabilized buildings not on the list, but it is unlikely.  Any
-building with 6 or more units as well as any building that was ever on HCR's
-own list of stabilized buildings was scraped.  Buildings are aggregated by BBL.
+Probably the most useful file for journalists or data-minded community
+advocates. Row per possibly-stabilized building in NYC. Any building with 6
+or more units as well as any building that was ever on HCR's own list of
+stabilized buildings was scraped. Buildings are aggregated by BBL.
+
+(For the original 2007-2014 column definitions and hosted data files, see the
+[original repo](https://github.com/talos/nyc-stabilization-unit-counts).)
 
 - __borough__: Borough of this lot.
 - __ucbbl__: The BBL.
-- __YYYYuc__: The unit count in that year.  This is based off of the rent
-  stabilization surcharge, which appears in tax bills.  The parser sums these
-  counts when a single tax bill includes multiple buildings, but is careful not
-  to double-count if previous years' surcharges reappear.
-- __YYYYest__: Whether or not this is an estimated unit count.  As
-  registration is voluntary, it is common for a building to miss a year, or
-  even several.  See [Caveats](#caveats) below for information about how
-  estimates are derived.
-- __YYYYdhcr__: Whether the building appeared on DHCR's list that year.
-  Blank if DHCR did not publish a list for that year.
-- __YYYYabat__: A list of all abatements and exemptions claimed on that
-  year's tax bill.  This includes 421a, J51, 420C (LIHTC), SCRIE, DRIE, and
-  several others.
-- __cd__: The community district, from PLUTO.  All remaining columns are from
+- __YYYYuc__: The unit count in that year.  Based off of the rent stabilization
+  surcharge on tax bills.  The parser sums counts when a single tax bill
+  includes multiple buildings, but is careful not to double-count if previous
+  years' surcharges reappear.
+- __YYYYest__: Whether or not this is an estimated unit count.  As registration
+  is voluntary, it is common for a building to miss a year. See
+  [Caveats](#caveats) below.
+- __YYYYdhcr__: Whether the building appeared on DHCR's list that year. Blank
+  if DHCR did not publish a list for that year.
+- __YYYYabat__: Abatements and exemptions claimed on that year's tax bill.
+  Includes 421a, J51, 420C (LIHTC), SCRIE, DRIE, and several others.
+- __cd__: The community district, from PLUTO. All remaining columns are from
   PLUTO.
 - __ct2010__: Census tract in 2010 census.
 - __cb2010__: Census block in 2010 census.
 - __council__: The city council district.
 - __zipcode__: The zip code.
 - __address__: An address for the lot, although it could have several.
-- __ownername__: The name of the lot's owner.  Oftentimes just an LLC.
+- __ownername__: The name of the lot's owner. Oftentimes just an LLC.
 - __numbldgs__: The number of buildings on the lot.
 - __numfloors__: The approximate number of floors on the lot's buildings.
-- __unitsres__: An approximate number of residential units in the lot's
-  buildings.
-- __unitstotal__: An approximate number of residential & commercial units in
-  the lot's buildings.
+- __unitsres__: An approximate number of residential units.
+- __unitstotal__: An approximate number of residential & commercial units.
 - __yearbuilt__: An approximate year built, not particularly accurate.
-  Especially poor quality in older buildings.
-- __condono__: The condo number, which links together different lots into a
-  single condo development.
+- __condono__: The condo number, linking different lots into a single condo
+  development.
 - __lon__: The lot's centerpoint longitude.
 - __lat__: The lot's centerpoint latitude.
 
 ### Long-format CSV (one row per year)
 
-The columns are the same as above, except instead of having separate columns
-for each year of observation, there is a separate row.
-
-This would be more useful for making a time-based map or doing statistical
-analysis where the year column can be fed in as a proper dimension.
+Same columns as above, but with a separate row for each year instead of
+separate columns. More useful for time-based maps or statistical analysis
+where year is a proper dimension.
 
 ### Changes summary
 
 A summary of building changes over the observed period.
 
 - __ucbbl__: The BBL.
-- __unitstotal__: An estimate of the number of units in the building.  This is
-  the greatest of PLUTO's `unitstotal`, `unitsres`, or the highest stabilized
-  unit count ever recorded on this BBL's tax bills.
+- __unitstotal__: An estimate of the number of units in the building (greatest
+  of PLUTO's `unitstotal`, `unitsres`, or the highest stabilized unit count
+  ever recorded on tax bills).
 - __unitsstab2007__: The number of stabilized units in 2007.
-- __unitsstab2017__: The number of stabilized units in 2017 (or the last year
-  in your data).
+- __unitsstab2017__: The number of stabilized units in the last observed year.
 - __diff__: The number of stabilized units gained or lost.
-- __percentchange__: The percentage increase or loss.  The denominator for
-  this calculation is the greatest of `unitsres`, `unitstotal`, or the
-  greatest number of stabilized units reported on a tax bill.
-- __j51__: Start and end year of any J51 abatement.
-- __421a__: Start and end year of any 421-a abatement.
-- __scrie__: Start and end year of any SCRIE abatement.
-- __drie__: Start and end year of any DRIE abatement.
-- __420c__: Start and end year of any 420C (LIHTC) abatement.
+- __percentchange__: The percentage increase or loss.
+- __j51__, __421a__, __scrie__, __drie__, __420c__: Start and end year of each
+  abatement.
 - *All remaining columns are from PLUTO as above.*
 
 ### Borough/CD summary tables
@@ -323,8 +269,8 @@ district.
 ### Estimates of income and expense
 
 Every year, Finance estimates the earnings and expenses of rentals as part of
-the assessment.  For larger (10+ unit) buildings, these estimates are based
-upon real earnings and expense data filed by the landlord.
+the assessment. For larger (10+ unit) buildings, these estimates are based upon
+real earnings and expense data filed by the landlord.
 
 - __bbl__: The BBL of the property
 - __activityThrough__: The date of the bill.
@@ -338,7 +284,7 @@ tax bills means that a significant percentage of buildings miss reporting for
 some years.
 
 In order to compensate, all output files contain some *estimated* counts,
-marked as such in the `YYYYest` columns.  You can exclude these estimates in
+marked as such in the `YYYYest` columns. You can exclude these estimates in
 your own aggregations by replacing those unit counts with 0.
 
 If there is no stabilized unit count for a building that had one the previous
@@ -353,6 +299,35 @@ year, the previous year's number is used in any of the following cases:
   a unit count, indicating that it was in fact still stabilized.
 
 After working forwards through the years with the above criteria, they are
-re-used going backwards.  For example, if in 2008 a building reported no units,
+re-used going backwards. For example, if in 2008 a building reported no units,
 but it had a SCRIE or DRIE abatement in effect, the count from 2009 will be
 used if it is available.
+
+## Licensing
+
+__Parsed data__ is licensed [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/)
+![CC BY-SA](https://licensebuttons.net/l/by-sa/3.0/88x31.png).  See
+[DATALICENSE-CC-BY-SA.html](http://taxbills.nyc/DATALICENSE-CC-BY-SA.html) for details.
+
+You are free to:
+
+* Share — copy and redistribute the material in any medium or format
+* Adapt — remix, transform, and build upon the material for any purpose, even
+  commercially.
+
+The licensor cannot revoke these freedoms as long as you follow the license
+terms.
+
+Under the following terms:
+
+* Attribution — You must give appropriate credit, provide a link to the
+  license, and indicate if changes were made. You may do so in any reasonable
+  manner, but not in any way that suggests the licensor endorses you or your
+  use.
+
+* ShareAlike — If you remix, transform, or build upon the material, you must
+  distribute your contributions under the same license as the original.
+
+* No additional restrictions — You may not apply legal terms or technological
+  measures that legally restrict others from doing anything the license
+  permits.
